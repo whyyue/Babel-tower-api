@@ -359,6 +359,7 @@ func TestRenderTopUpInvoicePDF(t *testing.T) {
 		},
 		LineItems: []InvoiceLineItem{
 			{Description: "USDT wallet top-up", Quantity: 1, UnitAmount: "10", Total: "10", Currency: "USDT"},
+			{Description: "USDT wallet top-up with extended line item copy for spacing and wrapping", Quantity: 2, UnitAmount: "15", Total: "30", Currency: "USDT"},
 		},
 		Totals: InvoiceTotals{
 			Subtotal:   "10",
@@ -380,6 +381,12 @@ func TestRenderTopUpInvoicePDF(t *testing.T) {
 	}
 	if !bytes.Contains(pdfBytes, []byte(invoice.InvoiceNumber)) {
 		t.Fatalf("expected PDF to contain invoice number")
+	}
+	if !bytes.Contains(pdfBytes, []byte("0.97 g")) {
+		t.Fatalf("expected PDF to contain alternating gray line-item row background")
+	}
+	if !bytes.Contains(pdfBytes, []byte("USDT wallet top-up with extended")) {
+		t.Fatalf("expected PDF to contain wrapped line-item description text")
 	}
 }
 
@@ -466,6 +473,13 @@ func TestInvoicePDFTextHelpers(t *testing.T) {
 
 	height := measureKVRowsHeight(140, 8, []invoicePDFKV{{"Label", "one two three four five"}})
 	require.Greater(t, height, 0.0)
+
+	singleLineItemHeight := measureLineItemRowHeight([]string{"single"})
+	multiLineItemHeight := measureLineItemRowHeight([]string{"line 1", "line 2", "line 3"})
+	emptyLineItemHeight := measureLineItemRowHeight(nil)
+	require.Equal(t, invoicePDFLineItemMinRowHeight, emptyLineItemHeight)
+	require.GreaterOrEqual(t, singleLineItemHeight, invoicePDFLineItemMinRowHeight)
+	require.Greater(t, multiLineItemHeight, singleLineItemHeight)
 
 	renderer := newInvoicePDFRenderer()
 	renderer.y = invoicePDFMargin + 5

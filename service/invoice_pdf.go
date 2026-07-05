@@ -12,6 +12,13 @@ const (
 	invoicePDFWidth  = 595.0
 	invoicePDFHeight = 842.0
 	invoicePDFMargin = 50.0
+
+	invoicePDFLineItemHeaderHeight     = 24.0
+	invoicePDFLineItemHeaderGap        = 8.0
+	invoicePDFLineItemMinRowHeight     = 36.0
+	invoicePDFLineItemDescriptionWidth = 276.0
+	invoicePDFLineItemTextTopPadding   = 16.0
+	invoicePDFLineItemLineHeight       = 11.0
 )
 
 type invoicePDFPage struct {
@@ -165,27 +172,57 @@ func (r *invoicePDFRenderer) usdtDetails(invoice *TopUpInvoiceData) {
 
 func (r *invoicePDFRenderer) lineItems(invoice *TopUpInvoiceData) {
 	r.sectionTitle("Line items")
-	r.ensure(72)
 
 	x := invoicePDFMargin
 	width := invoicePDFWidth - invoicePDFMargin*2
-	r.fillRect(x, r.y-20, width, 20, 0.94)
-	r.text(x+8, r.y-14, 8, "F2", "Description")
-	r.text(x+300, r.y-14, 8, "F2", "Qty")
-	r.text(x+360, r.y-14, 8, "F2", "Unit amount")
-	r.text(x+450, r.y-14, 8, "F2", "Line total")
-	r.y -= 26
 
-	for _, item := range invoice.LineItems {
-		r.ensure(28)
-		r.text(x+8, r.y, 8, "F1", item.Description)
-		r.text(x+300, r.y, 8, "F1", fmt.Sprintf("%d", item.Quantity))
-		r.text(x+360, r.y, 8, "F1", formatInvoicePDFMoney(item.UnitAmount, item.Currency))
-		r.text(x+450, r.y, 8, "F1", formatInvoicePDFMoney(item.Total, item.Currency))
-		r.y -= 18
-		r.line(x, r.y+8, x+width, r.y+8)
+	r.lineItemsHeader(x, width)
+	for index, item := range invoice.LineItems {
+		descriptionLines := wrapPDFText(item.Description, invoicePDFLineItemDescriptionWidth, 8)
+		rowHeight := measureLineItemRowHeight(descriptionLines)
+		if r.ensure(rowHeight) {
+			r.lineItemsHeader(x, width)
+		}
+
+		rowTop := r.y
+		rowBottom := rowTop - rowHeight
+		if index%2 == 1 {
+			r.fillRect(x, rowBottom, width, rowHeight, 0.97)
+		}
+
+		textY := rowTop - invoicePDFLineItemTextTopPadding
+		for lineIndex, line := range descriptionLines {
+			r.text(x+8, textY-float64(lineIndex)*invoicePDFLineItemLineHeight, 8, "F1", line)
+		}
+		r.text(x+300, textY, 8, "F1", fmt.Sprintf("%d", item.Quantity))
+		r.text(x+360, textY, 8, "F1", formatInvoicePDFMoney(item.UnitAmount, item.Currency))
+		r.text(x+450, textY, 8, "F1", formatInvoicePDFMoney(item.Total, item.Currency))
+
+		r.y = rowBottom
+		r.line(x, r.y, x+width, r.y)
 	}
 	r.y -= 10
+}
+
+func (r *invoicePDFRenderer) lineItemsHeader(x float64, width float64) {
+	r.ensure(invoicePDFLineItemHeaderHeight + invoicePDFLineItemHeaderGap)
+	r.fillRect(x, r.y-invoicePDFLineItemHeaderHeight, width, invoicePDFLineItemHeaderHeight, 0.94)
+	r.text(x+8, r.y-15, 8, "F2", "Description")
+	r.text(x+300, r.y-15, 8, "F2", "Qty")
+	r.text(x+360, r.y-15, 8, "F2", "Unit amount")
+	r.text(x+450, r.y-15, 8, "F2", "Line total")
+	r.y -= invoicePDFLineItemHeaderHeight
+	r.line(x, r.y, x+width, r.y)
+	r.y -= invoicePDFLineItemHeaderGap
+}
+
+func measureLineItemRowHeight(descriptionLines []string) float64 {
+	lineCount := len(descriptionLines)
+	if lineCount == 0 {
+		lineCount = 1
+	}
+	height := float64(lineCount)*invoicePDFLineItemLineHeight + 24
+	return math.Max(invoicePDFLineItemMinRowHeight, height)
 }
 
 func (r *invoicePDFRenderer) totals(invoice *TopUpInvoiceData) {

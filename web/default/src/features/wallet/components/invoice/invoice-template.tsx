@@ -182,15 +182,20 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
             </thead>
             <tbody>
               {invoice.line_items.map((item, index) => (
-                <tr key={`${item.description}-${index}`} className='border-t'>
-                  <td className='px-3 py-3'>{fallback(item.description)}</td>
-                  <td className='px-3 py-3 text-right'>
+                <tr
+                  key={`${item.description}-${index}`}
+                  className={index % 2 === 1 ? 'bg-muted/30 border-t' : 'border-t'}
+                >
+                  <td className='max-w-[320px] break-words px-3 py-4 leading-relaxed align-top'>
+                    {fallback(item.description)}
+                  </td>
+                  <td className='px-3 py-4 text-right align-top'>
                     {fallback(item.quantity)}
                   </td>
-                  <td className='px-3 py-3 text-right'>
+                  <td className='px-3 py-4 text-right align-top'>
                     {amount(item.unit_amount, item.currency)}
                   </td>
-                  <td className='px-3 py-3 text-right font-medium'>
+                  <td className='px-3 py-4 text-right align-top font-medium'>
                     {amount(item.total, item.currency)}
                   </td>
                 </tr>
