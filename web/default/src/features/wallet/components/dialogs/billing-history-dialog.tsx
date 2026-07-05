@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useState } from 'react'
-import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  Search,
+  Copy,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ReceiptText,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
@@ -59,6 +66,7 @@ import {
   getPaymentMethodName,
   formatTimestamp,
 } from '../../lib/billing'
+import { InvoiceDialog } from './invoice-dialog'
 
 interface BillingHistoryDialogProps {
   open: boolean
@@ -86,6 +94,7 @@ export function BillingHistoryDialog({
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
+  const [invoiceTopupId, setInvoiceTopupId] = useState<number | null>(null)
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
@@ -96,6 +105,12 @@ export function BillingHistoryDialog({
       if (success) {
         setConfirmTradeNo(null)
       }
+    }
+  }
+
+  const handleInvoiceOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setInvoiceTopupId(null)
     }
   }
 
@@ -261,17 +276,32 @@ export function BillingHistoryDialog({
                           </div>
                         </div>
 
-                        {/* Admin Actions */}
-                        {isAdmin && record.status === 'pending' && (
-                          <div className='mt-4 flex justify-end'>
-                            <Button
-                              size='sm'
-                              variant='outline'
-                              onClick={() => setConfirmTradeNo(record.trade_no)}
-                              disabled={completing}
-                            >
-                              {t('Complete Order')}
-                            </Button>
+                        {/* Actions */}
+                        {(record.status === 'success' ||
+                          (isAdmin && record.status === 'pending')) && (
+                          <div className='mt-4 flex justify-end gap-2'>
+                            {record.status === 'success' && (
+                              <Button
+                                size='sm'
+                                variant='outline'
+                                onClick={() => setInvoiceTopupId(record.id)}
+                              >
+                                <ReceiptText className='h-4 w-4' />
+                                {t('View Invoice')}
+                              </Button>
+                            )}
+                            {isAdmin && record.status === 'pending' && (
+                              <Button
+                                size='sm'
+                                variant='outline'
+                                onClick={() =>
+                                  setConfirmTradeNo(record.trade_no)
+                                }
+                                disabled={completing}
+                              >
+                                {t('Complete Order')}
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -318,6 +348,12 @@ export function BillingHistoryDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+      <InvoiceDialog
+        open={invoiceTopupId !== null}
+        topupId={invoiceTopupId}
+        onOpenChange={handleInvoiceOpenChange}
+      />
 
       {/* Confirm Complete Order Dialog */}
       <AlertDialog

@@ -41,6 +41,7 @@ export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
 export type AffiliateCodeResponse = ApiResponse<string>
 export type AffiliateTransferResponse = ApiResponse
+export type TopupInvoiceResponse = ApiResponse<TopupInvoice>
 export type CreemPaymentResponse = ApiResponse<{ checkout_url: string }>
 export type WaffoPaymentResponse = ApiResponse<
   { payment_url?: string } | string
@@ -247,7 +248,13 @@ export interface UserWalletData {
 /**
  * Topup record status
  */
-export type TopupStatus = 'success' | 'pending' | 'expired'
+export type TopupStatus =
+  | 'success'
+  | 'pending'
+  | 'expired'
+  | 'failed'
+  | 'canceled'
+  | 'cancelled'
 
 /**
  * Topup billing record
@@ -265,6 +272,8 @@ export interface TopupRecord {
   trade_no: string
   /** Payment method type */
   payment_method: string
+  /** Payment provider type */
+  payment_provider?: string
   /** Creation timestamp */
   create_time: number
   /** Completion timestamp */
@@ -286,4 +295,60 @@ export interface BillingHistoryResponse {
  */
 export interface CompleteOrderRequest {
   trade_no: string
+}
+
+export interface InvoiceParty {
+  name: string
+  company: string
+  email: string
+  address: string
+  business_registration_number: string
+}
+
+export interface InvoicePaymentDetails {
+  payment_provider: string
+  payment_method: string
+  order_number: string
+  usdt_network: string
+  receiving_wallet_address: string
+  blockchain_transaction_hash: string
+  payment_completion_time: string
+  payment_completion_unix: number
+}
+
+export interface InvoiceLineItem {
+  description: string
+  quantity: number
+  unit_amount: string
+  total: string
+  currency: string
+}
+
+export interface InvoiceTotals {
+  subtotal: string
+  tax_label: string
+  tax_value: string
+  total: string
+  amount_paid: string
+  balance_due: string
+  currency: string
+}
+
+export interface TopupInvoice {
+  invoice_number: string
+  issue_date: string
+  issue_date_unix: number
+  source_type: string
+  source_id: number
+  seller: InvoiceParty
+  buyer: InvoiceParty
+  recharge_amount: string
+  recharge_currency: string
+  fiat_reference_currency: string
+  credited_amount: number
+  payment: InvoicePaymentDetails
+  line_items: InvoiceLineItem[]
+  totals: InvoiceTotals
+  notes: string
+  footer_text: string
 }
