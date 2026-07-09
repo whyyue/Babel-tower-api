@@ -156,6 +156,16 @@ export interface TopupInfo {
   payment_compliance_confirmed?: boolean
   /** Current compliance terms version */
   payment_compliance_terms_version?: string
+  /** Whether crypto topup is enabled */
+  enable_crypto_topup?: boolean
+  /** Minimum topup amount for crypto */
+  crypto_min_topup?: number
+  /** Deposit smart contract address */
+  deposit_contract_address?: string
+  /** USDT token contract address */
+  usdt_token_address?: string
+  /** USDC token contract address */
+  usdc_token_address?: string
 }
 
 /**
@@ -286,4 +296,26 @@ export interface BillingHistoryResponse {
  */
 export interface CompleteOrderRequest {
   trade_no: string
+}
+
+export interface CryptoPaymentRequest {
+  amount: number
+  token: 'USDT' | 'USDC'
+}
+
+export interface CryptoPaymentResponse {
+  trade_no: string
+  ref_id: number
+  contract: string
+  token_address: string
+  amount_wei: string
+  chain_id: number
+}
+
+export interface CryptoTxStatus {
+  status: 'pending' | 'processing' | 'success' | 'failed'
+  tx_hash: string
+  confirmations: number
+  required_confirmations: number
+  error: string
 }

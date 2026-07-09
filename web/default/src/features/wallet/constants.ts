@@ -36,6 +36,8 @@ export const PAYMENT_TYPES = {
   CREEM: 'creem',
   WAFFO: 'waffo',
   WAFFO_PANCAKE: 'waffo_pancake',
+  CRYPTO_USDT: 'crypto_usdt',
+  CRYPTO_USDC: 'crypto_usdc',
 } as const
 
 /**

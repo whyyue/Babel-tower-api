@@ -86,6 +86,21 @@ export function isWaffoPancakePayment(paymentType: string): boolean {
   return paymentType === PAYMENT_TYPES.WAFFO_PANCAKE
 }
 
+export function isCryptoPayment(paymentType: string): boolean {
+  return (
+    paymentType === PAYMENT_TYPES.CRYPTO_USDT ||
+    paymentType === PAYMENT_TYPES.CRYPTO_USDC
+  )
+}
+
+export function getCryptoToken(
+  paymentType: string
+): 'USDT' | 'USDC' | null {
+  if (paymentType === PAYMENT_TYPES.CRYPTO_USDT) return 'USDT'
+  if (paymentType === PAYMENT_TYPES.CRYPTO_USDC) return 'USDC'
+  return null
+}
+
 /**
  * Get default payment type from topup info
  */

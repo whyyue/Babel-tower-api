@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -95,6 +94,36 @@ func GetTopUpInfo(c *gin.Context) {
 		}
 	}
 
+	enableCrypto := isCryptoTopUpEnabled()
+	if enableCrypto {
+		hasCryptoUSDT := false
+		hasCryptoUSDC := false
+		for _, method := range payMethods {
+			if method["type"] == model.PaymentMethodCryptoUSDT {
+				hasCryptoUSDT = true
+			}
+			if method["type"] == model.PaymentMethodCryptoUSDC {
+				hasCryptoUSDC = true
+			}
+		}
+		if !hasCryptoUSDT {
+			payMethods = append(payMethods, map[string]string{
+				"name":      "USDT (BSC)",
+				"type":      model.PaymentMethodCryptoUSDT,
+				"color":     "rgba(var(--semi-green-5), 1)",
+				"min_topup": strconv.Itoa(setting.CryptoMinTopUp),
+			})
+		}
+		if !hasCryptoUSDC {
+			payMethods = append(payMethods, map[string]string{
+				"name":      "USDC (BSC)",
+				"type":      model.PaymentMethodCryptoUSDC,
+				"color":     "rgba(var(--semi-blue-5), 1)",
+				"min_topup": strconv.Itoa(setting.CryptoMinTopUp),
+			})
+		}
+	}
+
 	data := gin.H{
 		"enable_online_topup":              isEpayTopUpEnabled(),
 		"enable_stripe_topup":              isStripeTopUpEnabled(),
@@ -119,6 +148,11 @@ func GetTopUpInfo(c *gin.Context) {
 		"amount_options":          operation_setting.GetPaymentSetting().AmountOptions,
 		"discount":                operation_setting.GetPaymentSetting().AmountDiscount,
 		"topup_link":              common.TopUpLink,
+		"enable_crypto_topup":     enableCrypto,
+		"crypto_min_topup":        setting.CryptoMinTopUp,
+		"deposit_contract_address": setting.DepositContractAddress,
+		"usdt_token_address":      setting.UsdtTokenAddress,
+		"usdc_token_address":      setting.UsdcTokenAddress,
 	}
 	common.ApiSuccess(c, data)
 }
@@ -265,46 +299,14 @@ func RequestEpay(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "success", "data": params, "url": uri})
 }
 
-// tradeNo lock
-var orderLocks sync.Map
-var createLock sync.Mutex
-
-// refCountedMutex 带引用计数的互斥锁，确保最后一个使用者才从 map 中删除
-type refCountedMutex struct {
-	mu       sync.Mutex
-	refCount int
-}
-
-// LockOrder 尝试对给定订单号加锁
+// LockOrder delegates to common.LockOrder for backward compatibility.
 func LockOrder(tradeNo string) {
-	createLock.Lock()
-	var rcm *refCountedMutex
-	if v, ok := orderLocks.Load(tradeNo); ok {
-		rcm = v.(*refCountedMutex)
-	} else {
-		rcm = &refCountedMutex{}
-		orderLocks.Store(tradeNo, rcm)
-	}
-	rcm.refCount++
-	createLock.Unlock()
-	rcm.mu.Lock()
+	common.LockOrder(tradeNo)
 }
 
-// UnlockOrder 释放给定订单号的锁
+// UnlockOrder delegates to common.UnlockOrder for backward compatibility.
 func UnlockOrder(tradeNo string) {
-	v, ok := orderLocks.Load(tradeNo)
-	if !ok {
-		return
-	}
-	rcm := v.(*refCountedMutex)
-	rcm.mu.Unlock()
-
-	createLock.Lock()
-	rcm.refCount--
-	if rcm.refCount == 0 {
-		orderLocks.Delete(tradeNo)
-	}
-	createLock.Unlock()
+	common.UnlockOrder(tradeNo)
 }
 
 func EpayNotify(c *gin.Context) {

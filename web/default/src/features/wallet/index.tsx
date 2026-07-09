@@ -25,6 +25,7 @@ import { SectionPageLayout } from '@/components/layout'
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
+import { CryptoPaymentDialog } from './components/dialogs/crypto-payment-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
 import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { RechargeFormCard } from './components/recharge-form-card'
@@ -39,11 +40,14 @@ import {
   useCreemPayment,
   useWaffoPayment,
   useWaffoPancakePayment,
+  useCryptoPayment,
 } from './hooks'
 import {
   getDefaultPaymentType,
   getMinTopupAmount,
   isWaffoPancakePayment,
+  isCryptoPayment,
+  getCryptoToken,
 } from './lib'
 import type {
   UserWalletData,
@@ -102,6 +106,17 @@ export function Wallet(props: WalletProps) {
   const { processWaffoPayment } = useWaffoPayment()
   const { processing: pancakeProcessing, processWaffoPancakePayment } =
     useWaffoPancakePayment()
+  const {
+    cryptoState,
+    cryptoDialogOpen,
+    setCryptoDialogOpen,
+    startCryptoPayment,
+    connectAndDeposit,
+    resetCrypto,
+  } = useCryptoPayment()
+  const [selectedCryptoToken, setSelectedCryptoToken] = useState<
+    'USDT' | 'USDC'
+  >('USDT')
 
   // Fetch and refresh user data
   const fetchUser = useCallback(async () => {
@@ -163,6 +178,15 @@ export function Wallet(props: WalletProps) {
 
   // Handle payment method selection
   const handlePaymentMethodSelect = async (method: PaymentMethod) => {
+    if (isCryptoPayment(method.type)) {
+      const token = getCryptoToken(method.type)
+      if (token) {
+        setSelectedCryptoToken(token)
+        await startCryptoPayment(topupAmount, token)
+      }
+      return
+    }
+
     setSelectedPaymentMethod(method)
     setPaymentLoading(method.type)
 
@@ -359,6 +383,22 @@ export function Wallet(props: WalletProps) {
         onConfirm={handleCreemConfirm}
         product={selectedCreemProduct}
         processing={creemProcessing}
+      />
+
+      <CryptoPaymentDialog
+        open={cryptoDialogOpen}
+        onOpenChange={setCryptoDialogOpen}
+        state={cryptoState}
+        token={selectedCryptoToken}
+        amount={topupAmount}
+        onConnect={() => connectAndDeposit(selectedCryptoToken)}
+        onClose={() => {
+          resetCrypto()
+          setCryptoDialogOpen(false)
+          if (cryptoState.step === 'success') {
+            fetchUser()
+          }
+        }}
       />
     </>
   )

@@ -114,6 +114,13 @@ func InitOptionMap() {
 	common.OptionMap["WaffoPancakeMinTopUp"] = strconv.Itoa(setting.WaffoPancakeMinTopUp)
 	common.OptionMap["WaffoPancakeStoreID"] = setting.WaffoPancakeStoreID
 	common.OptionMap["WaffoPancakeProductID"] = setting.WaffoPancakeProductID
+	common.OptionMap["CryptoTopupEnabled"] = strconv.FormatBool(setting.CryptoTopupEnabled)
+	common.OptionMap["BscRpcUrl"] = setting.BscRpcUrl
+	common.OptionMap["DepositContractAddress"] = setting.DepositContractAddress
+	common.OptionMap["UsdtTokenAddress"] = setting.UsdtTokenAddress
+	common.OptionMap["UsdcTokenAddress"] = setting.UsdcTokenAddress
+	common.OptionMap["CryptoMinTopUp"] = strconv.Itoa(setting.CryptoMinTopUp)
+	common.OptionMap["CryptoConfirmations"] = strconv.Itoa(setting.CryptoConfirmations)
 	common.OptionMap["TopupGroupRatio"] = common.TopupGroupRatio2JSONString()
 	common.OptionMap["Chats"] = setting.Chats2JsonString()
 	common.OptionMap["AutoGroups"] = setting.AutoGroups2JsonString()
@@ -462,6 +469,20 @@ func updateOptionMap(key string, value string) (err error) {
 		setting.WaffoPancakeUnitPrice, _ = strconv.ParseFloat(value, 64)
 	case "WaffoPancakeMinTopUp":
 		setting.WaffoPancakeMinTopUp, _ = strconv.Atoi(value)
+	case "CryptoTopupEnabled":
+		setting.CryptoTopupEnabled = value == "true"
+	case "BscRpcUrl":
+		setting.BscRpcUrl = value
+	case "DepositContractAddress":
+		setting.DepositContractAddress = value
+	case "UsdtTokenAddress":
+		setting.UsdtTokenAddress = value
+	case "UsdcTokenAddress":
+		setting.UsdcTokenAddress = value
+	case "CryptoMinTopUp":
+		setting.CryptoMinTopUp, _ = strconv.Atoi(value)
+	case "CryptoConfirmations":
+		setting.CryptoConfirmations, _ = strconv.Atoi(value)
 	case "TopupGroupRatio":
 		err = common.UpdateTopupGroupRatioByJSONString(value)
 	case "GitHubClientId":

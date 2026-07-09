@@ -108,3 +108,7 @@ func isEpayWebhookConfigured() bool {
 func isEpayWebhookEnabled() bool {
 	return isEpayTopUpEnabled()
 }
+
+func isCryptoTopUpEnabled() bool {
+	return setting.CryptoTopupEnabled
+}

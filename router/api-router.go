@@ -104,6 +104,9 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPay)
 				selfRoute.POST("/waffo-pancake/amount", controller.RequestWaffoPancakeAmount)
 				selfRoute.POST("/waffo-pancake/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPancakePay)
+				selfRoute.POST("/crypto/pay", middleware.CriticalRateLimit(), controller.RequestCryptoPay)
+				selfRoute.POST("/crypto/confirm", middleware.CriticalRateLimit(), controller.ConfirmCryptoTx)
+				selfRoute.GET("/crypto/status", controller.GetCryptoTxStatus)
 				selfRoute.POST("/aff_transfer", controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 

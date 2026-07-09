@@ -38,6 +38,9 @@ import type {
   WaffoPaymentResponse,
   WaffoPancakePaymentRequest,
   WaffoPancakePaymentResponse,
+  CryptoPaymentRequest,
+  CryptoPaymentResponse,
+  CryptoTxStatus,
 } from './types'
 
 // ============================================================================
@@ -231,5 +234,36 @@ export async function completeOrder(
   request: CompleteOrderRequest
 ): Promise<ApiResponse> {
   const res = await api.post('/api/user/topup/complete', request)
+  return res.data
+}
+
+export async function requestCryptoPay(
+  request: CryptoPaymentRequest
+): Promise<ApiResponse<CryptoPaymentResponse>> {
+  const res = await api.post('/api/user/crypto/pay', request, {
+    skipBusinessError: true,
+  } as Record<string, unknown>)
+  return res.data
+}
+
+export async function confirmCryptoTx(
+  tradeNo: string,
+  txHash: string,
+  walletAddress: string
+): Promise<ApiResponse> {
+  const res = await api.post(
+    '/api/user/crypto/confirm',
+    { trade_no: tradeNo, tx_hash: txHash, wallet_address: walletAddress },
+    { skipBusinessError: true } as Record<string, unknown>
+  )
+  return res.data
+}
+
+export async function getCryptoTxStatus(
+  tradeNo: string
+): Promise<ApiResponse<CryptoTxStatus>> {
+  const res = await api.get(
+    `/api/user/crypto/status?trade_no=${encodeURIComponent(tradeNo)}`
+  )
   return res.data
 }
