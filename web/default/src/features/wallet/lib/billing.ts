@@ -81,3 +81,9 @@ export function getPaymentMethodName(
 export function formatTimestamp(timestamp: number): string {
   return formatTimestampToDate(timestamp)
 }
+
+export function formatPaymentAmount(amount: number): string {
+  return Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 18,
+  }).format(amount)
+}

@@ -248,12 +248,18 @@ export async function requestCryptoPay(
 
 export async function confirmCryptoTx(
   tradeNo: string,
+  refId: number,
   txHash: string,
   walletAddress: string
 ): Promise<ApiResponse> {
   const res = await api.post(
     '/api/user/crypto/confirm',
-    { trade_no: tradeNo, tx_hash: txHash, wallet_address: walletAddress },
+    {
+      trade_no: tradeNo,
+      ref_id: refId,
+      tx_hash: txHash,
+      wallet_address: walletAddress,
+    },
     { skipBusinessError: true } as Record<string, unknown>
   )
   return res.data

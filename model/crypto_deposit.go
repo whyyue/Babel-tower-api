@@ -38,22 +38,53 @@ func (d *CryptoDeposit) Update() error {
 	return DB.Save(d).Error
 }
 
-func GetCryptoDepositByTradeNo(tradeNo string) *CryptoDeposit {
-	var deposit CryptoDeposit
-	err := DB.Where("topup_trade_no = ?", tradeNo).First(&deposit).Error
-	if err != nil {
-		return nil
-	}
-	return &deposit
+func CreateCryptoTopUp(topUp *TopUp, deposit *CryptoDeposit) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(topUp).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(deposit).Error; err != nil {
+			return err
+		}
+		deposit.RefId = uint64(deposit.Id)
+		return tx.Model(deposit).Update("ref_id", deposit.RefId).Error
+	})
 }
 
-func GetCryptoDepositById(id int) *CryptoDeposit {
+func FindCryptoDepositByTradeNo(tradeNo string) (*CryptoDeposit, error) {
+	var deposit CryptoDeposit
+	err := DB.Where("top_up_trade_no = ?", tradeNo).First(&deposit).Error
+	if err != nil {
+		return nil, err
+	}
+	return &deposit, nil
+}
+
+func GetCryptoDepositByTradeNo(tradeNo string) *CryptoDeposit {
+	deposit, err := FindCryptoDepositByTradeNo(tradeNo)
+	if err != nil {
+		common.SysError(fmt.Sprintf("failed to query crypto deposit by trade number %s: %v", tradeNo, err))
+		return nil
+	}
+	return deposit
+}
+
+func FindCryptoDepositById(id int) (*CryptoDeposit, error) {
 	var deposit CryptoDeposit
 	err := DB.Where("id = ?", id).First(&deposit).Error
 	if err != nil {
+		return nil, err
+	}
+	return &deposit, nil
+}
+
+func GetCryptoDepositById(id int) *CryptoDeposit {
+	deposit, err := FindCryptoDepositById(id)
+	if err != nil {
+		common.SysError(fmt.Sprintf("failed to query crypto deposit by id %d: %v", id, err))
 		return nil
 	}
-	return &deposit
+	return deposit
 }
 
 func RechargeCrypto(tradeNo string, callerIp string) error {
@@ -86,7 +117,7 @@ func RechargeCrypto(tradeNo string, callerIp string) error {
 			return errors.New("充值订单状态错误")
 		}
 
-		dAmount := decimal.NewFromInt(topUp.Amount)
+		dAmount := decimal.NewFromFloat(topUp.Money)
 		dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
 		quotaToAdd = int(dAmount.Mul(dQuotaPerUnit).IntPart())
 		if quotaToAdd <= 0 {
@@ -103,7 +134,7 @@ func RechargeCrypto(tradeNo string, callerIp string) error {
 			return err
 		}
 
-		if err := tx.Model(&CryptoDeposit{}).Where("topup_trade_no = ?", tradeNo).Updates(map[string]interface{}{
+		if err := tx.Model(&CryptoDeposit{}).Where("top_up_trade_no = ?", tradeNo).Updates(map[string]interface{}{
 			"confirmed":    true,
 			"confirm_time": common.GetTimestamp(),
 		}).Error; err != nil {

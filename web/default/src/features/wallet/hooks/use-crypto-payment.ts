@@ -129,9 +129,9 @@ export function useCryptoPayment() {
       if (busyRef.current) return
       busyRef.current = true
 
-      const ethereum = (window as unknown as { ethereum?: EIP1193Provider })
+      const rawEthereum = (window as unknown as { ethereum?: EIP1193Provider })
         .ethereum
-      if (!ethereum) {
+      if (!rawEthereum) {
         busyRef.current = false
         setState((s) => ({
           ...s,
@@ -139,6 +139,16 @@ export function useCryptoPayment() {
           error: i18next.t('MetaMask not detected. Please install MetaMask.'),
         }))
         return
+      }
+
+      // When multiple wallets are installed, find MetaMask specifically
+      let ethereum: EIP1193Provider = rawEthereum
+      const providers = (rawEthereum as unknown as { providers?: EIP1193Provider[] }).providers
+      if (providers && providers.length > 0) {
+        const metamask = providers.find(
+          (p) => (p as unknown as { isMetaMask?: boolean }).isMetaMask
+        )
+        if (metamask) ethereum = metamask
       }
 
       try {
@@ -260,6 +270,7 @@ export function useCryptoPayment() {
         // 5. Submit tx to backend
         const confirmResponse = await confirmCryptoTx(
           order.trade_no,
+          order.ref_id,
           txHash,
           walletAddress
         )

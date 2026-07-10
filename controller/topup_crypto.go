@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/setting"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 var txHashRegex = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
@@ -24,6 +26,7 @@ type CryptoPayRequest struct {
 
 type CryptoConfirmRequest struct {
 	TradeNo       string `json:"trade_no" binding:"required"`
+	RefId         uint64 `json:"ref_id"`
 	TxHash        string `json:"tx_hash" binding:"required"`
 	WalletAddress string `json:"wallet_address" binding:"required"`
 }
@@ -84,11 +87,6 @@ func RequestCryptoPay(c *gin.Context) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	if err := topUp.Insert(); err != nil {
-		common.ApiErrorMsg(c, "创建订单失败")
-		return
-	}
-
 	cryptoDeposit := &model.CryptoDeposit{
 		TopUpTradeNo:    tradeNo,
 		UserId:          userId,
@@ -99,14 +97,11 @@ func RequestCryptoPay(c *gin.Context) {
 		AmountWei:       amountWei.String(),
 		CreateTime:      time.Now().Unix(),
 	}
-	if err := cryptoDeposit.Insert(); err != nil {
+	if err := model.CreateCryptoTopUp(topUp, cryptoDeposit); err != nil {
+		common.SysError(fmt.Sprintf("failed to create crypto topup %s: %v", tradeNo, err))
 		common.ApiErrorMsg(c, "创建订单失败")
 		return
 	}
-
-	// refId = CryptoDeposit.Id
-	cryptoDeposit.RefId = uint64(cryptoDeposit.Id)
-	_ = cryptoDeposit.Update()
 
 	common.ApiSuccess(c, gin.H{
 		"trade_no":      tradeNo,
@@ -142,7 +137,7 @@ func ConfirmCryptoTx(c *gin.Context) {
 		common.ApiErrorMsg(c, "订单不存在")
 		return
 	}
-	if topUp.Status != common.TopUpStatusPending {
+	if topUp.Status != common.TopUpStatusPending && topUp.Status != common.TopUpStatusFailed {
 		common.ApiErrorMsg(c, "订单状态异常")
 		return
 	}
@@ -151,10 +146,34 @@ func ConfirmCryptoTx(c *gin.Context) {
 		return
 	}
 
-	deposit := model.GetCryptoDepositByTradeNo(req.TradeNo)
-	if deposit == nil {
-		common.ApiErrorMsg(c, "充值记录不存在")
+	var deposit *model.CryptoDeposit
+	var err error
+	if req.RefId > 0 {
+		deposit, err = model.FindCryptoDepositById(int(req.RefId))
+	} else {
+		deposit, err = model.FindCryptoDepositByTradeNo(req.TradeNo)
+	}
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			common.ApiErrorMsg(c, "充值记录不存在")
+		} else {
+			common.SysError(fmt.Sprintf("failed to query crypto deposit trade_no=%s ref_id=%d: %v", req.TradeNo, req.RefId, err))
+			common.ApiErrorMsg(c, "查询充值记录失败，请重试")
+		}
 		return
+	}
+	if deposit.TopUpTradeNo != req.TradeNo || deposit.UserId != userId {
+		common.ApiErrorMsg(c, "充值记录不匹配")
+		return
+	}
+	if topUp.Status == common.TopUpStatusFailed {
+		topUp.Status = common.TopUpStatusPending
+		if err := topUp.Update(); err != nil {
+			common.ApiErrorMsg(c, "重置订单状态失败")
+			return
+		}
+		deposit.VerifyError = ""
+		deposit.Confirmations = 0
 	}
 
 	deposit.TxHash = req.TxHash

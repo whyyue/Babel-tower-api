@@ -18,6 +18,15 @@ import (
 
 const depositABI = `[{"type":"event","name":"USDTDeposited","inputs":[{"name":"user","type":"address","indexed":true},{"name":"id","type":"uint256","indexed":false},{"name":"refId","type":"uint256","indexed":false},{"name":"amount","type":"uint256","indexed":false}],"anonymous":false},{"type":"event","name":"USDCDeposited","inputs":[{"name":"user","type":"address","indexed":true},{"name":"id","type":"uint256","indexed":false},{"name":"refId","type":"uint256","indexed":false},{"name":"amount","type":"uint256","indexed":false}],"anonymous":false}]`
 
+func cryptoRPCError(err error) string {
+	message := err.Error()
+	const maxLength = 300
+	if len(message) > maxLength {
+		return message[:maxLength] + "..."
+	}
+	return message
+}
+
 func VerifyCryptoDeposit(tradeNo string, callerIp string) {
 	deposit := model.GetCryptoDepositByTradeNo(tradeNo)
 	if deposit == nil {
@@ -48,13 +57,17 @@ func VerifyCryptoDeposit(tradeNo string, callerIp string) {
 	txHash := ethcommon.HexToHash(deposit.TxHash)
 
 	var confirmed bool
+	var lastRPCError error
 	for i := 0; i < maxRetries; i++ {
 		if i > 0 {
 			time.Sleep(retryInterval)
 		}
 
-		receipt, err := client.TransactionReceipt(context.Background(), txHash)
+		requestCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		receipt, err := client.TransactionReceipt(requestCtx, txHash)
+		cancel()
 		if err != nil {
+			lastRPCError = err
 			continue
 		}
 
@@ -64,13 +77,9 @@ func VerifyCryptoDeposit(tradeNo string, callerIp string) {
 		}
 
 		contractAddr := ethcommon.HexToAddress(setting.DepositContractAddress)
-		if !strings.EqualFold(receipt.ContractAddress.Hex(), contractAddr.Hex()) {
-			toAddr := receipt.Logs[0].Address
-			if len(receipt.Logs) == 0 {
-				verifyErr = "交易日志为空"
-				return
-			}
-			_ = toAddr
+		if len(receipt.Logs) == 0 {
+			verifyErr = "交易日志为空"
+			return
 		}
 
 		parsedABI, err := abi.JSON(strings.NewReader(depositABI))
@@ -132,8 +141,11 @@ func VerifyCryptoDeposit(tradeNo string, callerIp string) {
 			continue
 		}
 
-		latestBlock, err := client.BlockNumber(context.Background())
+		requestCtx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
+		latestBlock, err := client.BlockNumber(requestCtx)
+		cancel()
 		if err != nil {
+			lastRPCError = err
 			continue
 		}
 
@@ -149,7 +161,11 @@ func VerifyCryptoDeposit(tradeNo string, callerIp string) {
 
 	if !confirmed {
 		if verifyErr == "" {
-			verifyErr = "确认超时"
+			if lastRPCError != nil {
+				verifyErr = "RPC 查询失败: " + cryptoRPCError(lastRPCError)
+			} else {
+				verifyErr = "确认超时"
+			}
 		}
 		return
 	}
